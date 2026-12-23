@@ -15,7 +15,10 @@ This folder is that per-step executor, built and verified against real compiled 
 - `solana_input.py` — build the serialized Solana input region the machine reads
   (accounts, instruction data, program owner), including the 8-byte duplicate-account
   stub. Verified byte-for-byte against lean-svm's own replay fixtures.
-- `demo.py` — the two composed, end to end.
+- `demo.py` — the single-step guard check, composed end to end.
+- `trace.py` — a multi-instruction runner: it threads account state between steps, so a
+  whole transaction sequence runs on the bytecode, not just one instruction.
+- `patch_leansvm.py` — adds the account-region dump the multi-step runner needs (below).
 
 ## The demo
 
@@ -39,17 +42,34 @@ the example module once, then run the demo:
     export PROJECT=/path/to/percolator-lean LEAN_BIN=/path/to/lean/bin
     python3 rust/demo.py
 
+## Multi-step traces
+
+A single instruction is one `replay` call. A whole transaction sequence needs account
+state to carry from one step to the next. `Output.finalMem` already holds the mutated
+accounts after a step (see `ReplaySpills.replay_sound`: `finalMem` agrees above
+`ACC_MEM_LO`), so `patch_leansvm.py` adds one optional argument to `--check-input` — a
+path the CLI writes that region to. `trace.py` runs an instruction, reads the accounts
+back out of that region, rebuilds the next instruction's input, and repeats.
+
+Verified with the Counter program, incremented three times:
+
+    99 -> 100 -> 101 -> 102
+
+each step a separate run of the compiled `.so`, the value carried through the dumped
+region. Build it with:
+
+    python3 rust/patch_leansvm.py
+    cd percolator-lean/.lake/packages/lean-svm && lake build lean-svm && cd -
+    python3 rust/trace.py
+
 ## What is and isn't done
 
-Done and verified: the per-step sBPF executor. Account set → input bytes → compiled
-bytecode → return code is the exact step the search calls, now running on bytecode.
+Done and verified: the per-step sBPF executor and multi-step state threading. Account set
+→ input bytes → compiled bytecode → return code, with account state carried across steps,
+is the exact loop the search runs — now on bytecode.
 
 Not yet:
 
-- **Multi-step traces.** `--check-input` returns the exit code only. The mutated accounts
-  are already in `Output.finalMem` (see `ReplaySpills.replay_sound`: `finalMem` agrees above
-  `ACC_MEM_LO`), so threading a multi-instruction trace needs a small Lean mode that dumps
-  that region between steps. Bounded work.
 - **Removing a check in a Rust program with no Lean source.** Compile a known-vulnerable
   build against a patched build (two `.so`) and diff, or NOP the guard in the bytecode.
 - **A Rust → sBPF frontend.** The one real gap. Solana's `platform-tools` is not reachable

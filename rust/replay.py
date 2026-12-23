@@ -35,17 +35,28 @@ def build(module, decl, out_so):
                    cwd=SVM, env=_env(), check=True, capture_output=True, text=True)
     return out_so
 
-def replay(module, decl, so, input_path, steps=1000):
-    """Run the .so against the serialized input region. Returns the int return code,
-    or None if the machine rejected the input (ABI / bounds / trap / step limit)."""
-    p = subprocess.run([LSVM, "certify", module, decl, "--check-input",
-                        os.path.abspath(so), os.path.abspath(input_path), str(steps)],
-                       cwd=SVM, env=_env(), capture_output=True, text=True)
+def replay(module, decl, so, input_path, steps=1000, dump_path=None):
+    """Run the .so against the serialized input region through the verified machine.
+
+    Returns the int return code, or None if the machine rejected the input
+    (ABI / bounds / trap / step limit). If dump_path is given, the mutated account
+    region (Output.finalMem at ACC_MEM_LO) is written there and this returns
+    (return_code, region_bytes) instead -- the region is itself a valid input region,
+    so a caller can read account state back and thread it into the next step."""
+    args = [LSVM, "certify", module, decl, "--check-input",
+            os.path.abspath(so), os.path.abspath(input_path), str(steps)]
+    if dump_path:
+        args.append(os.path.abspath(dump_path))
+    p = subprocess.run(args, cwd=SVM, env=_env(), capture_output=True, text=True)
     m = re.search(r"Program return code = (\d+)\.", p.stdout)
     if m:
-        return int(m.group(1))
+        code = int(m.group(1))
+        if dump_path:
+            with open(dump_path, "rb") as f:
+                return code, f.read()
+        return code
     if "input replay rejected" in (p.stdout + p.stderr):
-        return None
+        return (None, None) if dump_path else None
     raise RuntimeError((p.stdout + p.stderr)[:400])
 
 if __name__ == "__main__":
