@@ -64,6 +64,14 @@ Either way the pool records reserves it does not hold, which is the gap a drain 
 
 Because coin B is a Token-2022 token, the harness extends lean-svm's CPI handler to execute Token-2022 transfers (lean-svm's default handler runs classic SPL and System only); `amm/Svm.lean` has the extension. The promises and the attacks are about the program's own checks, not about that handler.
 
+## Toward Rust
+
+These four programs are written in Lean. Most Solana programs are written in Rust. Both compile to the same thing — Solana sBPF v3 bytecode — and lean-svm ships a verified machine that runs it. So the search does not need to understand Rust; it needs to run compiled bytecode, and `rust/` is that per-step executor, built and verified against real `.so` files.
+
+It compiles a pubkey-equality guard — the same check class as a vault-binding check — to a genuine sBPF ELF (`e_machine` = `0xf7`), then runs two transactions through the verified machine: with the guard in place the compiled bytecode returns 0; with the guard's condition violated it returns `17179869184` (`4<<32`, `invalidAccountData`) — the same "replay and reject at the removed check" step the harness does on the Lean model, now on real bytecode. `rust/README.md` has the details and `rust/demo.py` reproduces it.
+
+What is not done: running an actual Rust program, which needs a Rust→sBPF toolchain the build environment can't fetch; and threading a multi-instruction trace through the bytecode, which needs a small addition to read account state back between steps. Neither is a limit of the approach. Nothing in `rust/` found a bug.
+
 ## Limits
 
 - Nothing found is not a proof.
