@@ -5,11 +5,13 @@ The promises speak about people, coins and votes that were accepted. They do not
 namespace Breaker.Gov
 open LeanSVM LeanSVM.Verify LeanSVM.Svm.WitnessKit Percolator.GovernanceModule Breaker Breaker.Svm
 
-/-! ### Accounts. Alice and Bob are honest. Mallory has two wallets and accounts of a program of her own, with any content. -/
+/-! ### Accounts. Alice and Bob are honest. Mallory has two wallets, two escrows of her own, a realm of her own for a coin that is worth
+nothing, and accounts of a program of her own, with any content. -/
 def k (n : UInt64) : Pubkey := ⟨n, n * 7 + 1, n * 11 + 2, n * 13 + 3⟩
 def pid := k 1000
 def evil := k 666
 def realm := k 1
+def realm2 := k 4
 def mint := k 2
 def vault := k 3
 def alice := k 10
@@ -19,6 +21,7 @@ def bobTok := k 21
 def mal := k 30
 def malTok := k 31
 def malEsc := k 32
+def malEscB := k 33
 def mal2 := k 40
 def mal2Tok := k 41
 def mal2Esc := k 42
@@ -31,6 +34,8 @@ def fakeEsc := k 63
 def fakeProp := k 64
 /-- Anyone can open a token account in the name of the escrow authority. -/
 def vault2 := k 65
+def vaultJ := k 66
+def escAuth2 := pda (u32ToLeBytes TAG_GOV_ESCROW ++ pubkeyToBytes realm2) pid
 def escAuth := pda (u32ToLeBytes TAG_GOV_ESCROW ++ pubkeyToBytes realm) pid
 def rec (p v : Pubkey) := pda (u32ToLeBytes TAG_GOV_VOTE ++ pubkeyToBytes p ++ pubkeyToBytes v) pid
 def props := #[prop1, prop2]
@@ -41,7 +46,7 @@ def names : List (Pubkey × String) := [(realm, "realm"), (mint, "mint"), (vault
   (aliceEsc, "Alice's escrow"), (bobTok, "Bob's tokens"), (mal, "Mallory"), (malTok, "Mallory's tokens"), (malEsc, "Mallory's escrow"),
   (mal2, "Mallory-2"), (mal2Tok, "Mallory-2's tokens"), (mal2Esc, "Mallory-2's escrow"), (prop1, "proposal A"), (prop2, "proposal B"),
   (junkMint, "worthless mint"), (junkTok, "worthless tokens"), (fakeRealm, "forged realm"), (fakeEsc, "forged escrow"), (fakeProp, "forged proposal"), (vault2, "a second vault"),
-  (escAuth, "escrow authority"), (splTokenProgId, "token program"), (systemProgId, "system program")]
+  (escAuth, "escrow authority"), (realm2, "Mallory's realm"), (malEscB, "Mallory's second escrow"), (vaultJ, "vault of Mallory's realm"), (escAuth2, "authority of Mallory's realm"), (splTokenProgId, "token program"), (systemProgId, "system program")]
 def nameOf (x : Pubkey) : String := match names.lookup x with
   | some n => n
   | none => match recs.find? (·.2.2 == x) with | some (p, v, _) => s!"vote record of {(names.lookup v).get!} on {(names.lookup p).get!}" | none => "?"
@@ -57,11 +62,11 @@ def prog (key : Pubkey) : Pubkey × ChainAcct := (key, ⟨key, k 9999, 1, .empty
 
 def genesis : Accts := [blank realm pid GovRealm.size, mintAcct mint, tok vault mint escAuth 0,
   wallet alice, tok aliceTok mint alice 300, blank aliceEsc pid VoteEscrow.size, tok bobTok mint (k 20) 300,
-  wallet mal, tok malTok mint mal 400, blank malEsc pid VoteEscrow.size, wallet mal2, tok mal2Tok mint mal2 0, blank mal2Esc pid VoteEscrow.size,
+  wallet mal, tok malTok mint mal 400, blank malEsc pid VoteEscrow.size, blank malEscB pid VoteEscrow.size, blank realm2 pid GovRealm.size, tok vaultJ junkMint escAuth2 0, wallet mal2, tok mal2Tok mint mal2 0, blank mal2Esc pid VoteEscrow.size,
   blank prop1 pid GovProposal.size, blank prop2 pid GovProposal.size,
   tok vault2 mint escAuth 0, mintAcct junkMint, tok junkTok junkMint mal 1000,
   blank fakeRealm evil GovRealm.size [(0, u32ToLeBytes GOV_REALM_MAGIC), (8, pubkeyToBytes mint), (40, u64ToLeBytes 1), (56, pubkeyToBytes malTok)],
-  blank fakeEsc evil VoteEscrow.size [(0, u32ToLeBytes GOV_ESCROW_MAGIC), (8, pubkeyToBytes realm), (40, pubkeyToBytes mal), (72, u64ToLeBytes 1000)],
+  blank fakeEsc evil VoteEscrow.size [(0, u32ToLeBytes GOV_ESCROW_MAGIC), (8, pubkeyToBytes realm), (40, pubkeyToBytes mal), (72, u64ToLeBytes 1000), (80, u64ToLeBytes 1000000)],
   blank fakeProp evil GovProposal.size [(0, u32ToLeBytes GOV_PROP_MAGIC), (8, pubkeyToBytes realm), (120, u64ToLeBytes 1000000)],
   prog splTokenProgId, prog systemProgId]
 
@@ -73,7 +78,7 @@ inductive Tx
 instance : Inhabited Tx := ⟨.wait 0⟩
 def Who.keys : Who → List Pubkey
   | .alice => [Gov.alice, aliceEsc, realm]
-  | .mallory => [mal, mal2, malEsc, mal2Esc, prop1, prop2]
+  | .mallory => [mal, mal2, malEsc, malEscB, mal2Esc, prop1, prop2, realm2]
 def opName (n : UInt8) : String := #["InitGovRealm", "LockVoteCoins", "UnlockVoteCoins", "CreateProposal", "CastVote", "FinalizeProposal",
   "AllocVoteRecord", "CloseVoteEscrow", "CloseVoteRecord", "CloseProposal"][n.toNat]?.getD s!"op {n}"
 def Tx.show : Tx → String
@@ -102,7 +107,7 @@ def live (s : St) (key : Pubkey) (magic : UInt32) : Option ByteArray := do
   let a ← get s.accts key
   if a.owner == pid && byteArrayReadU32 a.data 0 == magic then some a.data else none
 def amountOf (s : St) (t : Pubkey) : Nat := ((get s.accts t).map (·.splAmount.toNat)).getD 0
-def escrows := [aliceEsc, malEsc, mal2Esc]
+def escrows := [aliceEsc, malEsc, malEscB, mal2Esc]
 
 /-- A vote as an onlooker sees it: a proposal's count went up in a transaction. -/
 def observe (s : St) (who : Who) (op : UInt8) (ms : List TxAccMeta) (after : Accts) : St := Id.run do
@@ -140,7 +145,7 @@ def run (dispatch : Ptr → SolanaM Unit) (s : St) : Tx → Except UInt64 St
 def coins (v : Pubkey) : Nat × String := if v == alice then (300, "Alice") else (400, "Mallory")
 def broken (s : St) : Array (String × String) := Id.run do
   let mut out := s.seen.toArray
-  let held := (escrows.filterMap fun e => (live s e GOV_ESCROW_MAGIC).map fun d => (u64 d 72).toNat).sum
+  let held := (escrows.filterMap fun e => ((live s e GOV_ESCROW_MAGIC).filter fun d => key32 d 8 == realm).map fun d => (u64 d 72).toNat).sum
   if amountOf s vault < held then out := out.push ("locked coins are all there", s!"the vault holds {amountOf s vault} coins, but {held} are owed")
   let hers := amountOf s aliceTok + (((live s aliceEsc GOV_ESCROW_MAGIC).filter fun d => key32 d 40 == alice).map fun d => (u64 d 72).toNat).getD 0
   if hers < 300 then out := out.push ("nobody loses coins", s!"Alice had 300 coins and has {hers} left")
@@ -165,8 +170,8 @@ def create (p : Pubkey) : Tx := .call .mallory 3 [w realm, w p, r mint] [1] (pub
 def vote (who : Who) (p v : Pubkey) : Tx := .call who 4 [w p, w (esc v), w (rec p v), r v] []
 def alloc (who : Who) (payer p v : Pubkey) : Tx := .call who 6 [w payer, w (rec p v), r systemProgId] [1_500_000] (pubkeyToBytes p ++ pubkeyToBytes v)
 
-def kinds : List (Array Pubkey) := [#[alice, mal, mal2], #[aliceEsc, malEsc, mal2Esc, fakeEsc], #[aliceTok, malTok, mal2Tok, bobTok, vault, vault2, junkTok],
-  #[mint, junkMint], #[realm, fakeRealm], #[prop1, prop2, fakeProp], recs.map (·.2.2)]
+def kinds : List (Array Pubkey) := [#[alice, mal, mal2], #[aliceEsc, malEsc, malEscB, mal2Esc, fakeEsc], #[aliceTok, malTok, mal2Tok, bobTok, vault, vault2, junkTok, vaultJ],
+  #[mint, junkMint], #[realm, fakeRealm, realm2], #[prop1, prop2, fakeProp], recs.map (·.2.2)]
 def everything : Array Pubkey := (kinds.foldl (· ++ ·) #[])
 
 def swap (ms : List TxAccMeta) : Gen (List TxAccMeta) := do
@@ -179,24 +184,30 @@ def swap (ms : List TxAccMeta) : Gen (List TxAccMeta) := do
 def gen (s : St) : Gen Tx := do
   let ends := props.filterMap fun p => (live s p GOV_PROP_MAGIC).map (u64 · 120)
   if ← chance 12 then
-    let later := (ends.flatMap fun e => #[e, e + 50, e + 51]).filter (· > s.slot)
+    let later := (ends.flatMap fun e => #[e, e + 1, e + 50, e + 51]).filter (· > s.slot)
     if later.isEmpty then return .wait (s.slot + 10) else return .wait (← pick later)
   let honest ← chance 15
   let who := if honest then Who.alice else .mallory
   let v ← if honest then pure alice else pick #[mal, mal, mal2, mal2, alice]
   let p ← if ← chance 80 then pure prop1 else pick props
-  let locked := (((live s (esc v) GOV_ESCROW_MAGIC).map (u64 · 72)).getD 0)
+  -- she uses either of her escrows, and sometimes her own realm
+  let e ← if v == mal && !honest then pick #[malEsc, malEsc, malEscB] else pure (esc v)
+  let own ← if v == mal && !honest then chance 30 else pure false
+  let locked := (((live s e GOV_ESCROW_MAGIC).map (u64 · 72)).getD 0)
   let base ← match ← below 10 with
     | 0 | 1 => do
       let n ← if ← chance 10 then pure 1 else pure (amountOf s (toks v)).toUInt64
-      pure (lock who v n)
+      pure (if own then .call who 1 [r realm2, w e, r v, w junkTok, r junkMint, w vaultJ, r splTokenProgId] [1000]
+        else .call who 1 [r realm, w e, r v, w (toks v), r mint, w vault, r splTokenProgId] [n])
     | 2 | 3 => do
       let to ← if honest then pure aliceTok else pick #[malTok, mal2Tok, mal2Tok]
-      pure (unlock who v to (← pick #[locked, locked, locked, 300, 1]))
+      let n ← pick #[locked, locked, locked, 300, 1]
+      pure (if own then .call who 2 [r realm2, w e, r v, w junkTok, r junkMint, w vaultJ, r escAuth2, r splTokenProgId] [n]
+        else .call who 2 [r realm, w e, r v, w to, r mint, w vault, r escAuth, r splTokenProgId] [n])
     | 4 => pure (create p)
-    | 5 | 6 => pure (vote who p v)
+    | 5 | 6 => pure (.call who 4 [w p, w e, w (rec p v), r v] [])
     | 7 => do pure (.call who 5 [w p, r realm, r mint] [])
-    | 8 => if ← chance 50 then pure (.call who 7 [w (esc v), r v, w v] []) else pure (.call who 8 [w (rec p v), r p, r v, w v] [])
+    | 8 => if ← chance 50 then pure (.call who 7 [w e, r v, w v] []) else pure (.call who 8 [w (rec p v), r p, r v, w v] [])
     | _ => if ← chance 50 then pure (.call who 9 [w p, r realm, w mal] []) else pure (alloc who v p v)
   if honest then return base
   let .call _ op ms args tail := base | return base
@@ -204,22 +215,23 @@ def gen (s : St) : Gen Tx := do
   let ms ← if ← chance 10 then swap ms else pure ms
   return .call who op ms args tail
 
-/-- Ordinary traffic: a realm, a proposal, everybody's vote record, and Alice's coins in escrow. -/
-def prologue : List Tx := [.call .alice 0 [w realm, r mint, r vault, r splTokenProgId] [50], create prop1] ++
+/-- Ordinary traffic: a realm, Mallory's own realm, a proposal, everybody's vote record, and Alice's coins in escrow. -/
+def prologue : List Tx := [.call .alice 0 [w realm, r mint, r vault, r splTokenProgId] [50],
+  .call .mallory 0 [w realm2, r junkMint, r vaultJ, r splTokenProgId] [1], create prop1] ++
   [alice, mal, mal2].map (fun v => alloc .mallory mal prop1 v) ++ [lock .alice alice 300]
 
 def simpler : Tx → List Tx
-  | .wait n => [.wait 60, .wait 110].filter fun | .wait m => m < n | _ => false
+  | .wait n => [.wait 60, .wait 61, .wait 110].filter fun | .wait m => m < n | _ => false
   | _ => []
 
-/-- Who holds and has locked a real amount, who voted, what has passed, and which windows are open. -/
+/-- Who holds and has locked a real amount, who voted, whose vote record is open, what has passed, and which windows are open. -/
 def shape (s : St) : UInt64 :=
   let size (n : Nat) : Nat := if n == 0 then 0 else if n < 100 then 1 else if n ≤ 400 then 2 else 3
-  let e := escrows.map fun e => ((live s e GOV_ESCROW_MAGIC).map fun d => (size (u64 d 72).toNat, decide (s.slot < u64 d 80)))
+  let e := escrows.map fun e => ((live s e GOV_ESCROW_MAGIC).map fun d => (size (u64 d 72).toNat, key32 d 8 == realm, decide (s.slot < u64 d 80)))
   let c := [aliceTok, malTok, mal2Tok].map fun t => size (amountOf s t)
   let p := props.toList.map fun p => (live s p GOV_PROP_MAGIC).map fun d =>
     (byteArrayRead d 4, decide (s.slot < u64 d 120), decide (s.slot < u64 d 120 + 50), (s.votes.filter fun v => v.prop == p && v.id == u64 d 40).length)
-  let r := recs.toList.map fun r => (live s r.2.2 GOV_VOTE_MAGIC).isSome
+  let r := recs.toList.map fun r => ((get s.accts r.2.2).any (·.owner == pid), (live s r.2.2 GOV_VOTE_MAGIC).isSome)
   hash (e, c, p, r)
 
 def model (dispatch : Ptr → SolanaM Unit) : Model St Tx where
