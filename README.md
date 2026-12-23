@@ -42,13 +42,14 @@ To run it, with the same settings as above:
 
 A collateralized lending market (`Examples.Lending` in lean-svm), in `lending/`: deposit collateral, borrow against it up to a loan-to-value limit, repay, and liquidate underwater loans. The accounts, transactions and promises are described in `lending/World.lean`; the search is the same one used for the other programs.
 
-Removing checks one at a time, the search has found three attacks so far, each within a few hundred transactions and each replayed on the original market and rejected at the removed check:
+Removing checks one at a time across all 60 of the program's checks, the search found six attacks, each within a few hundred transactions and each replayed on the original market and rejected at the removed check:
 
-- With the loan-to-value check gone: a loan that owes 925,000,000 loan coins against 1 unit of collateral.
+- With the loan-to-value check gone: a loan owing 925,000,000 coins against 1 unit of collateral.
 - With the owner check on a loan gone: one wallet borrowing against another wallet's loan.
-- With the vault check on a deposit gone: collateral credited to a loan that never reached the vault.
+- With a deposit's vault or token-program check gone: collateral credited to a loan that never reached the vault.
+- With a repayment's vault or token-program check gone: the loan vault drained or left short.
 
-The original market, with every check in place, blocked all three, and 40,000 transactions against it found nothing. The full sweep of all 60 checks is still running; `lending/results.json` will list every case when it finishes.
+The original market, with every check in place, blocked all six, and 40,000 transactions against it found nothing. `lending/results.json` has every case.
 
 ## Limits
 
