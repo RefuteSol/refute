@@ -1,6 +1,6 @@
 # Refute
 
-Refute looks for a sequence of transactions that breaks a promise about a program. It runs the program's own code and cuts what it finds down to the steps that matter. It works on programs written in Lean with lean-svm. It has been run on two programs: the governance program of percolator-lean, commit f79aa6a, and the bonding curve example of lean-svm, commit 82b05a6, in `curve/`.
+Refute looks for a sequence of transactions that breaks a promise about a program. It runs the program's own code and cuts what it finds down to the steps that matter. It works on programs written in Lean with lean-svm. It has been run on three programs: the governance program of percolator-lean, commit f79aa6a; the bonding curve example of lean-svm, commit 82b05a6, in `curve/`; and the lending market example of lean-svm, in `lending/`.
 
 ## Run it
 
@@ -37,6 +37,18 @@ To run it, with the same settings as above:
     python3 curve/build.py
     curve/out/original/break 20000 1
     python3 curve/sweep.py 4000 handleSell
+
+### Lending market
+
+A collateralized lending market (`Examples.Lending` in lean-svm), in `lending/`: deposit collateral, borrow against it up to a loan-to-value limit, repay, and liquidate underwater loans. The accounts, transactions and promises are described in `lending/World.lean`; the search is the same one used for the other programs.
+
+Removing checks one at a time, the search has found three attacks so far, each within a few hundred transactions and each replayed on the original market and rejected at the removed check:
+
+- With the loan-to-value check gone: a loan that owes 925,000,000 loan coins against 1 unit of collateral.
+- With the owner check on a loan gone: one wallet borrowing against another wallet's loan.
+- With the vault check on a deposit gone: collateral credited to a loan that never reached the vault.
+
+The original market, with every check in place, blocked all three, and 40,000 transactions against it found nothing. The full sweep of all 60 checks is still running; `lending/results.json` will list every case when it finishes.
 
 ## Limits
 
