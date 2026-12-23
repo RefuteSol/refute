@@ -1,6 +1,6 @@
 # Refute
 
-Refute looks for a sequence of transactions that breaks a promise about a program. It runs the program's own code and cuts what it finds down to the steps that matter. It works on programs written in Lean with lean-svm. It has been run on three programs: the governance program of percolator-lean, commit f79aa6a; the bonding curve example of lean-svm, commit 82b05a6, in `curve/`; and the lending market example of lean-svm, in `lending/`.
+Refute looks for a sequence of transactions that breaks a promise about a program. It runs the program's own code and cuts what it finds down to the steps that matter. It works on programs written in Lean with lean-svm. It has been run on four programs: the governance program of percolator-lean, commit f79aa6a; the bonding curve example of lean-svm, commit 82b05a6, in `curve/`; the lending market example of lean-svm, in `lending/`; and the constant-product AMM example of lean-svm, in `amm/`.
 
 ## Run it
 
@@ -50,6 +50,19 @@ Removing checks one at a time across all 60 of the program's checks, the search 
 - With a repayment's vault or token-program check gone: the loan vault drained or left short.
 
 The original market, with every check in place, blocked all six, and 40,000 transactions against it found nothing. `lending/results.json` has every case.
+
+### Constant-product AMM
+
+A constant-product automated market maker (`Examples.Amm` in lean-svm), in `amm/`: open a pool for two coins, add liquidity, and swap one coin for the other along the `x * y = k` curve. The pool is a mixed pool — coin A is an SPL token and coin B is a Token-2022 token — which is what lets the program hold two distinct token-program accounts. The accounts, transactions and promises are described in `amm/World.lean`; the search is the same one used for the other programs.
+
+Removing checks one at a time across all 61 of the program's checks, the search found seven attacks, each replayed on the original pool and rejected at the removed check. All seven break the same promise, that the pool's two vaults really hold the reserves its books credit:
+
+- With a vault check gone, in either add-liquidity or a swap: the depositor or trader passes some other account in place of the pool's real vault, so the pool credits reserves that the vault never received. Four of the seven are this.
+- With a token-program check gone: the caller passes a counterfeit token program that reports a transfer as done without moving any coins, so again the pool's books grow while the vault stays empty. Three of the seven are this.
+
+Either way the pool records reserves it does not hold, which is the gap a drain starts from. The original pool, with every check in place, blocked all seven, and 40,000 transactions against it found nothing. `amm/results.json` has every case.
+
+Because coin B is a Token-2022 token, the harness extends lean-svm's CPI handler to execute Token-2022 transfers (lean-svm's default handler runs classic SPL and System only); `amm/Svm.lean` has the extension. The promises and the attacks are about the program's own checks, not about that handler.
 
 ## Limits
 
