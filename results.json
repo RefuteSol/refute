@@ -4,8 +4,12 @@
   "place": "recQ",
   "check": "Query.check (\u2190 Query.same (.owner acc) .program) Err.illegalOwner",
   "error": "Err.illegalOwner",
-  "output": "nothing found: 20000 transactions tried, 4850 accepted, 2735 states, 66106 ms",
-  "result": "nothing found"
+  "output": "BROKEN: one coin, one vote\nproposal A has 1000 votes, but its voters own 400 coins\n\n1. Alice: InitGovRealm (realm, mint, vault, token program)\n2. Mallory: CreateProposal (realm, proposal A, mint)\n3. Mallory: AllocVoteRecord (Mallory, vote record of Mallory on proposal A, system program)\n4. Mallory: CastVote (proposal A, forged escrow, vote record of Mallory on proposal A, Mallory)\n\n24159 transactions tried, 3472 states, 81061 ms\nT C 0 0 | 1 1 2 0 3 0 10637895772709248262 0 | 50 | \nT C 1 3 | 1 1 50 1 2 0 | 1 | 70 0 0 0 0 0 0 0 235 1 0 0 0 0 0 0 4 3 0 0 0 0 0 0 145 3 0 0 0 0 0 0 71 0 0 0 0 0 0 0 242 1 0 0 0 0 0 0 15 3 0 0 0 0 0 0 158 3 0 0 0 0 0 0\nT C 1 6 | 30 1 6341437374125179837 1 0 0 | 1500000 | 50 0 0 0 0 0 0 0 95 1 0 0 0 0 0 0 40 2 0 0 0 0 0 0 141 2 0 0 0 0 0 0 30 0 0 0 0 0 0 0 211 0 0 0 0 0 0 0 76 1 0 0 0 0 0 0 137 1 0 0 0 0 0 0\nT C 1 4 | 50 1 63 1 6341437374125179837 1 30 0 |  |",
+  "result": "broken",
+  "promise": "one coin, one vote",
+  "original": "step 4 is rejected with error 77309411328",
+  "round": 2,
+  "seed": 1
  },
  {
   "n": 1,
@@ -184,8 +188,12 @@
   "place": "lockArgsQ",
   "check": "Query.check (magic == 0 || sameRealm) GErr.realmMismatch",
   "error": "GErr.realmMismatch",
-  "output": "nothing found: 20000 transactions tried, 4850 accepted, 2735 states, 87221 ms",
-  "result": "nothing found"
+  "output": "BROKEN: locked coins are all there\nthe vault holds 400 coins, but 1400 are owed\n\n1. Alice: InitGovRealm (realm, mint, vault, token program)\n2. Mallory: InitGovRealm (Mallory's realm, worthless mint, vault of Mallory's realm, token program)\n3. Mallory: LockVoteCoins 400 coins (realm, Mallory's escrow, Mallory, Mallory's tokens, mint, vault, token program)\n4. Mallory: LockVoteCoins 1000 coins (Mallory's realm, Mallory's escrow, Mallory, worthless tokens, worthless mint, vault of Mallory's realm, token program)\n\n2693 transactions tried, 407 states, 12575 ms\nT C 0 0 | 1 1 2 0 3 0 10637895772709248262 0 | 50 | \nT C 1 0 | 4 1 60 0 66 0 10637895772709248262 0 | 1 | \nT C 1 1 | 1 0 32 1 30 0 31 1 2 0 3 1 10637895772709248262 0 | 400 | \nT C 1 1 | 4 0 32 1 30 0 61 1 60 0 66 1 10637895772709248262 0 | 1000 |",
+  "result": "broken",
+  "promise": "locked coins are all there",
+  "original": "step 4 is rejected with error 702",
+  "round": 2,
+  "seed": 1
  },
  {
   "n": 26,
@@ -220,8 +228,12 @@
   "place": "unlockPinsQ",
   "check": "Query.check (\u2190 Query.same (.field .escrow VoteEscrow.realmOff) (.account .realm)) GErr.realmMismatch",
   "error": "GErr.realmMismatch",
-  "output": "nothing found: 20000 transactions tried, 4850 accepted, 2735 states, 92210 ms",
-  "result": "nothing found"
+  "output": "BROKEN: locked coins are all there\nthe vault holds 299 coins, but 300 are owed\n\n1. Alice: InitGovRealm (realm, mint, vault, token program)\n2. Mallory: InitGovRealm (Mallory's realm, worthless mint, vault of Mallory's realm, token program)\n3. Alice: LockVoteCoins 300 coins (realm, Alice's escrow, Alice, Alice's tokens, mint, vault, token program)\n4. Mallory: LockVoteCoins 1000 coins (Mallory's realm, Mallory's escrow, Mallory, worthless tokens, worthless mint, vault of Mallory's realm, token program)\n5. Mallory: UnlockVoteCoins 1 coins (realm, Mallory's escrow, Mallory, Mallory-2's tokens, mint, vault, escrow authority, token program)\n\n3257 transactions tried, 468 states, 11652 ms\nT C 0 0 | 1 1 2 0 3 0 10637895772709248262 0 | 50 | \nT C 1 0 | 4 1 60 0 66 0 10637895772709248262 0 | 1 | \nT C 0 1 | 1 0 12 1 10 0 11 1 2 0 3 1 10637895772709248262 0 | 300 | \nT C 1 1 | 4 0 32 1 30 0 61 1 60 0 66 1 10637895772709248262 0 | 1000 | \nT C 1 2 | 1 0 32 1 30 0 41 1 2 0 3 1 18343142484119015 0 10637895772709248262 0 | 1 |",
+  "result": "broken",
+  "promise": "locked coins are all there",
+  "original": "step 5 is rejected with error 702",
+  "round": 2,
+  "seed": 1
  },
  {
   "n": 30,
@@ -434,8 +446,12 @@
   "place": "recordCloseLiveS",
   "check": "Scalar.require (!v.sameProp || nowSlot >= v.endSlot) GErr.badParams",
   "error": "GErr.badParams",
-  "output": "nothing found: 20000 transactions tried, 4961 accepted, 2768 states, 140845 ms",
-  "result": "nothing found"
+  "output": "BROKEN: one vote each\nMallory voted twice on proposal A\n\n1. Alice: InitGovRealm (realm, mint, vault, token program)\n2. Mallory: CreateProposal (realm, proposal A, mint)\n3. Mallory: AllocVoteRecord (Mallory, vote record of Mallory on proposal A, system program)\n4. Mallory: LockVoteCoins 400 coins (realm, Mallory's escrow, Mallory, Mallory's tokens, mint, vault, token program)\n5. Mallory: CastVote (proposal A, Mallory's escrow, vote record of Mallory on proposal A, Mallory)\n6. Mallory: CloseVoteRecord (vote record of Mallory on proposal A, proposal A, Mallory, Mallory)\n7. Mallory: AllocVoteRecord (Mallory, vote record of Mallory on proposal A, system program)\n8. Mallory: CastVote (proposal A, Mallory's escrow, vote record of Mallory on proposal A, Mallory)\n\n24224 transactions tried, 3502 states, 97137 ms\nT C 0 0 | 1 1 2 0 3 0 10637895772709248262 0 | 50 | \nT C 1 3 | 1 1 50 1 2 0 | 1 | 70 0 0 0 0 0 0 0 235 1 0 0 0 0 0 0 4 3 0 0 0 0 0 0 145 3 0 0 0 0 0 0 71 0 0 0 0 0 0 0 242 1 0 0 0 0 0 0 15 3 0 0 0 0 0 0 158 3 0 0 0 0 0 0\nT C 1 6 | 30 1 6341437374125179837 1 0 0 | 1500000 | 50 0 0 0 0 0 0 0 95 1 0 0 0 0 0 0 40 2 0 0 0 0 0 0 141 2 0 0 0 0 0 0 30 0 0 0 0 0 0 0 211 0 0 0 0 0 0 0 76 1 0 0 0 0 0 0 137 1 0 0 0 0 0 0\nT C 1 1 | 1 0 32 1 30 0 31 1 2 0 3 1 10637895772709248262 0 | 400 | \nT C 1 4 | 50 1 32 1 6341437374125179837 1 30 0 |  | \nT C 1 8 | 6341437374125179837 1 50 0 30 0 30 1 |  | \nT C 1 6 | 30 1 6341437374125179837 1 0 0 | 1500000 | 50 0 0 0 0 0 0 0 95 1 0 0 0 0 0 0 40 2 0 0 0 0 0 0 141 2 0 0 0 0 0 0 30 0 0 0 0 0 0 0 211 0 0 0 0 0 0 0 76 1 0 0 0 0 0 0 137 1 0 0 0 0 0 0\nT C 1 4 | 50 1 32 1 6341437374125179837 1 30 0 |  |",
+  "result": "broken",
+  "promise": "one vote each",
+  "original": "step 6 is rejected with error 709",
+  "round": 2,
+  "seed": 1
  },
  {
   "n": 60,
@@ -458,16 +474,24 @@
   "place": "propCloseQ",
   "check": "Query.check (\u2190 Query.same (.field .prop GovProposal.realmOff) (.account .realm)) GErr.realmMismatch",
   "error": "GErr.realmMismatch",
-  "output": "nothing found: 20000 transactions tried, 4850 accepted, 2735 states, 139181 ms",
-  "result": "nothing found"
+  "output": "BROKEN: a proposal stays until it is decided\nproposal A was closed at slot 61, but it could pass until 110\n\n1. Alice: InitGovRealm (realm, mint, vault, token program)\n2. Mallory: InitGovRealm (Mallory's realm, worthless mint, vault of Mallory's realm, token program)\n3. Mallory: CreateProposal (realm, proposal A, mint)\n4. time passes until slot 61\n5. Mallory: CloseProposal (proposal A, Mallory's realm, Mallory)\n\n5998 transactions tried, 847 states, 20445 ms\nT C 0 0 | 1 1 2 0 3 0 10637895772709248262 0 | 50 | \nT C 1 0 | 4 1 60 0 66 0 10637895772709248262 0 | 1 | \nT C 1 3 | 1 1 50 1 2 0 | 1 | 70 0 0 0 0 0 0 0 235 1 0 0 0 0 0 0 4 3 0 0 0 0 0 0 145 3 0 0 0 0 0 0 71 0 0 0 0 0 0 0 242 1 0 0 0 0 0 0 15 3 0 0 0 0 0 0 158 3 0 0 0 0 0 0\nT W 61\nT C 1 9 | 50 1 4 0 30 1 |  |",
+  "result": "broken",
+  "promise": "a proposal stays until it is decided",
+  "original": "step 5 is rejected with error 702",
+  "round": 2,
+  "seed": 1
  },
  {
   "n": 63,
   "place": "propCloseComputeS",
   "check": "Scalar.require (a.passed == 0 || a.actionKind == 3) GErr.alreadyPassed",
   "error": "GErr.alreadyPassed",
-  "output": "nothing found: 20000 transactions tried, 4850 accepted, 2735 states, 147524 ms",
-  "result": "nothing found"
+  "output": "BROKEN: a passed proposal stays\nproposal A had passed and was closed\n\n1. Alice: InitGovRealm (realm, mint, vault, token program)\n2. Mallory: LockVoteCoins 400 coins (realm, Mallory's escrow, Mallory, Mallory's tokens, mint, vault, token program)\n3. Mallory: AllocVoteRecord (Mallory, vote record of Mallory on proposal A, system program)\n4. Mallory: CreateProposal (realm, proposal A, mint)\n5. Mallory: CastVote (proposal A, Mallory's escrow, vote record of Mallory on proposal A, Mallory)\n6. Alice: LockVoteCoins 300 coins (realm, Alice's escrow, Alice, Alice's tokens, mint, vault, token program)\n7. Alice: AllocVoteRecord (Alice, vote record of Alice on proposal A, system program)\n8. Alice: CastVote (proposal A, Alice's escrow, vote record of Alice on proposal A, Alice)\n9. Mallory: FinalizeProposal (proposal A, realm, mint)\n10. time passes until slot 110\n11. Mallory: CloseProposal (proposal A, realm, Mallory)\n\n9673 transactions tried, 1437 states, 44609 ms\nT C 0 0 | 1 1 2 0 3 0 10637895772709248262 0 | 50 | \nT C 1 1 | 1 0 32 1 30 0 31 1 2 0 3 1 10637895772709248262 0 | 400 | \nT C 1 6 | 30 1 6341437374125179837 1 0 0 | 1500000 | 50 0 0 0 0 0 0 0 95 1 0 0 0 0 0 0 40 2 0 0 0 0 0 0 141 2 0 0 0 0 0 0 30 0 0 0 0 0 0 0 211 0 0 0 0 0 0 0 76 1 0 0 0 0 0 0 137 1 0 0 0 0 0 0\nT C 1 3 | 1 1 50 1 2 0 | 1 | 70 0 0 0 0 0 0 0 235 1 0 0 0 0 0 0 4 3 0 0 0 0 0 0 145 3 0 0 0 0 0 0 71 0 0 0 0 0 0 0 242 1 0 0 0 0 0 0 15 3 0 0 0 0 0 0 158 3 0 0 0 0 0 0\nT C 1 4 | 50 1 32 1 6341437374125179837 1 30 0 |  | \nT C 0 1 | 1 0 12 1 10 0 11 1 2 0 3 1 10637895772709248262 0 | 300 | \nT C 0 6 | 10 1 9721187964095550850 1 0 0 | 1500000 | 50 0 0 0 0 0 0 0 95 1 0 0 0 0 0 0 40 2 0 0 0 0 0 0 141 2 0 0 0 0 0 0 10 0 0 0 0 0 0 0 71 0 0 0 0 0 0 0 112 0 0 0 0 0 0 0 133 0 0 0 0 0 0 0\nT C 0 4 | 50 1 12 1 9721187964095550850 1 10 0 |  | \nT C 1 5 | 50 1 1 0 2 0 |  | \nT W 110\nT C 1 9 | 50 1 1 0 30 1 |  |",
+  "result": "broken",
+  "promise": "a passed proposal stays",
+  "original": "step 11 is rejected with error 705",
+  "round": 2,
+  "seed": 2
  },
  {
   "n": 64,

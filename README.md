@@ -14,13 +14,18 @@ You need Lean 4.36.0, Python 3, a checkout of percolator-lean and one of ripsolv
 
 ## Results so far
 
-57 checks were removed one at a time, with 20,000 transactions and one seed for each. 17 removals led to an attack. All 17 were rejected when replayed on the original program. `results.json` has every case. For one of them, the time lock on coins, the site shows a run with seed 3, because its attack is shorter.
+57 checks were removed one at a time. 23 removals led to an attack. All 23 were rejected when replayed on the original program, each with the error of the check that was removed. `results.json` has every case.
+
+- Round 1, 22 December: 20,000 transactions and one seed for each check. 17 attacks. For one of them, the time lock on coins, the site shows a run with seed 3, because its attack is shorter.
+- Round 2, 23 December: the attacker got a second escrow and a realm of her own for a worthless coin, her forged escrow got a far unlock slot, and the search tells reopened vote records apart. With up to 30,000 transactions and seeds 1 and 2, this found 6 of the attacks that round 1 missed. They have `"round": 2` in `results.json`. The other checks have not all been run again with this version, so their numbers are from round 1.
+
+On the original program, 80,000 transactions with each round's attacker found nothing. After that, only the way the search tells vote records apart was changed.
 
 ## Limits
 
 - Nothing found is not a proof.
 - The search and the promises were improved while testing on this program. Expect a lower rate on others.
-- Two attacks written by hand break the model but were missed by the final search: closing a passed proposal, and closing a vote record to vote again.
+- 34 removals led to nothing. Many of those checks repeat something that another check, the token program or Solana enforces. The rest may have attacks that the search misses.
 - Accounts, transactions and promises are described by hand in `lean/Gov.lean`. FinalizeProposal's own checks and VetoProposal are not tested.
 - One instruction per transaction. No fees.
 
