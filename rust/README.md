@@ -136,3 +136,38 @@ cases to end-to-end.
 
 Nothing here found a new bug. It confirms, on real compiled bytecode, attacks the search
 already found on the model — for the cases the replay path can currently run.
+
+## Across the programs
+
+The same `confirm.py` loop was run on every program whose original compiles to a stock `.so`
+(classic SPL / System CPIs). The AMM is excluded — it uses the Token-2022 custom handler, not the
+machine's `defaultCpiHandler`.
+
+**End-to-end** — every step of the attack reproduces on the compiled `.so`, and the removed check
+rejects the final transaction with the exact error. Bounded by the transfer-frame limit below, so
+it holds for traces with no coin-lock / deposit / transfer step:
+
+    Lending   n=22, n=23
+    Bonding   n=17
+    => 3 attacks, 2 programs.
+
+**Removed check confirmed on bytecode** — the exploit step itself returns the exact expected error
+on the `.so` (the check fires), even where an earlier setup transfer step isn't reproduced:
+
+    Lending   22, 23, 31, 38, 39
+    Bonding   17
+    Voting    21, 24, 26, 27, 30, 43, 46, 52, 53, 54, 64
+    => 17 attacks, 3 programs.
+
+Lending is reproducible from this folder as-is; bonding and the governance/voting program were
+compiled and dumped with the same pipeline (their harnesses carry the same `dumptrace` mode).
+
+### The transfer-frame limit
+
+The two readings differ because the verified `--check-input` replay models each stack-allocation
+node at a single static call depth. A step that executes a coin lock / deposit / token transfer
+reaches a shared helper's stack frame one level deeper than its statically-assigned depth, and the
+machine's frame-safety (`frontier`) check rejects it — not a program error, but the verified machine
+declining to run that step. Weakening that check would make the confirmations unsound, so we don't.
+The removed check itself fires before that helper, so it still lands on real bytecode. Lifting the
+rest is a path-sensitive frame-model extension to the replay, not a config change.

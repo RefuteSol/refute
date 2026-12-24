@@ -50,7 +50,8 @@ def dump(break_exe, trace_lines, outdir):
     open(tf, "w").write("\n".join(trace_lines) + "\n")
     subprocess.run([os.path.abspath(break_exe), "dumptrace", tf, outdir],
                    check=True, capture_output=True, text=True)
-    steps = sorted(f for f in os.listdir(outdir) if re.fullmatch(r"step\d+\.input", f))
+    steps = sorted((f for f in os.listdir(outdir) if re.fullmatch(r"step\d+\.input", f)),
+                   key=lambda f: int(re.search(r"\d+", f).group()))
     return [os.path.join(outdir, s) for s in steps]
 
 def confirm_one(break_exe, entry):
