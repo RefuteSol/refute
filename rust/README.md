@@ -78,3 +78,61 @@ Not yet:
 
 Nothing here found a bug. This is the execution path that lets the search reach Rust once a
 Rust-compiled program is in hand.
+
+## Confirming found attacks on the compiled original
+
+The step above runs *a* program on bytecode. This step closes the loop: take an attack the
+search already found on the Lean model and replay it on the **compiled** original, checking
+the real sBPF rejects the attack transaction at exactly the removed check — the same pass/fail
+Refute applies on the model, now on bytecode.
+
+`confirm.py` does it:
+
+1. compile the unmodified original to a certified `.so` (`replay.build`);
+2. `break dumptrace <trace> <dir>` — the Lean original threads account state across the
+   attack's steps and writes each step's serialized input region to `stepN.input` (the exact
+   bytes `--check-input` reads). Because the original threads the state, each step's input
+   already encodes the account state as of that point, so each `.input` is self-contained;
+3. run every `stepN.input` on the `.so` (`replay.replay`) and collect the return code;
+4. compare the final step's code to the error the original rejects the attack with.
+
+    PROJECT=... LEAN_BIN=... python3 rust/confirm.py out/original/break lending/results.json
+
+### Result on the lending sweep
+
+    n=22  CONFIRMED      steps=[0, 30064771072]              (7<<32 incorrectProgramId)
+    n=23  CONFIRMED      steps=[0, 17179869184]              (4<<32 invalidAccountData)
+    n=31  PARTIAL        steps=[0, rejected, 77309411328]
+    n=38  PARTIAL        steps=[0, rejected, rejected, 30064771072]
+    n=39  PARTIAL        steps=[0, rejected, rejected, 17179869184]
+    n=35  NOT CONFIRMED  steps=[0, rejected, rejected]
+
+**n=22 and n=23 are confirmed end-to-end on real bytecode**: every step reproduces, and the
+compiled program rejects the attack transaction at the exact removed check with the exact
+error code the model predicted. Two real multi-instruction lending attacks, checked against
+actual compiled Solana bytecode rather than only the model.
+
+### The boundary (why some are PARTIAL)
+
+`certify --check-input` runs the bytecode through lean-svm's *verified* machine. On a step that
+rejects at a binding or program-id guard — the check fires before any cross-program call — the
+machine reproduces the rejection exactly, so those attacks confirm cleanly.
+
+A step that instead needs the machine to **execute a successful token-transfer CPI** (Mallory
+deposits collateral, borrows, repays — the setup for the longer attacks) is declined by the
+replay machine under this path: it returns `rejected` ("input replay rejected"), which is the
+machine refusing to run that input, not the program accepting the attack. So:
+
+- For n=31/38/39 the **removed-check step itself still returns the exact expected error on
+  bytecode** — the exploit is confirmed at the check — but an earlier setup transfer step is
+  not reproduced, so the trace is not confirmed end-to-end.
+- n=35 removes a check inside a borrow, whose own step needs a transfer CPI, so even the
+  removed-check step can't be driven through this path.
+
+This is a property of the `--check-input` replay path's CPI handling, not a disagreement
+between the model and the bytecode, and not evidence the attacks are unreal. Driving
+transfer-executing steps through replay is the next piece of work; it would lift the PARTIAL
+cases to end-to-end.
+
+Nothing here found a new bug. It confirms, on real compiled bytecode, attacks the search
+already found on the model — for the cases the replay path can currently run.
